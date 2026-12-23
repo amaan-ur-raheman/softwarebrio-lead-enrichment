@@ -16,6 +16,7 @@ from lead_enricher.crawler import Crawler, Site
 from lead_enricher.extraction import (
     extract_company,
     extract_people,
+    includes_top_leader,
     verified_contacts,
     verified_leaders,
 )
@@ -47,9 +48,11 @@ class Enricher:
     async def enrich(self, raw_domain: str) -> CompanyProfile:
         """Never raises: whatever was gathered before a failure is returned with a warning."""
         started = time.monotonic()
-        profile = CompanyProfile(domain=raw_domain.strip(), status="failed")
+        # Command line arguments can hold undecodable bytes, which JSON cannot represent.
+        printable = raw_domain.strip().encode("utf-8", "replace").decode()
+        profile = CompanyProfile(domain=printable, status="failed")
         try:
-            profile.domain = normalize_domain(raw_domain)
+            profile.domain = normalize_domain(printable)
             await self._fill(profile)
         except ValueError as exc:
             log.warning("%s: %s", raw_domain, exc)
@@ -101,14 +104,13 @@ class Enricher:
             profile.warnings.append(f"LLM extraction failed: {exc}")
             return
         profile.company_name = company.company_name
-        profile.company_overview = " ".join(
-            _sentence(part) for part in (company.what_they_do, company.how_it_helps)
-        )
-        profile.target_audience = tidy(company.target_audience)
+        sentences = [tidy(part) for part in (company.what_they_do, company.how_it_helps)]
+        profile.company_overview = " ".join(_sentence(text) for text in sentences if text) or None
+        profile.target_audience = tidy(company.target_audience) or None
         profile.contact_points = verified_contacts(company.contact_emails, evidence)
         profile.leadership = verified_leaders(company.people, evidence, _names(profile))
 
-        if not profile.leadership and self._settings.max_agent_steps:
+        if not includes_top_leader(profile.leadership) and self._settings.max_agent_steps:
             await self._look_for_leaders(profile, site)
 
     async def _look_for_leaders(self, profile: CompanyProfile, site: Site) -> None:
@@ -133,13 +135,19 @@ class Enricher:
             profile.warnings.append(f"Leadership extraction failed: {exc}")
             return
         leaders: dict[str, Leader] = {}
-        # The company's own pages take precedence over third-party ones.
+        # The company's own pages take precedence, unless only another source gives a title.
         for leader in [
+            *profile.leadership,
             *verified_leaders(found.people, findings.website, names, "website"),
             *verified_leaders(found.people, findings.search, names, "search"),
         ]:
-            leaders.setdefault(leader.name, leader)
-        profile.leadership = list(leaders.values())
+            earlier = leaders.get(leader.name)
+            if earlier is None or (leader.title and not earlier.title):
+                leaders[leader.name] = leader
+        # Founders and chief executives first, so they are first in line for LinkedIn lookups.
+        profile.leadership = sorted(
+            leaders.values(), key=lambda leader: not includes_top_leader([leader])
+        )
 
     async def _add_linkedin_urls(self, profile: CompanyProfile) -> None:
         missing = [leader for leader in profile.leadership if not leader.linkedin_url]
@@ -173,7 +181,10 @@ async def run(
             async with slots:
                 log.info("Starting %s", domain)
                 finished[domain] = await enricher.enrich(domain)
-            on_progress(_report(unique, finished))
+            try:
+                on_progress(_report(unique, finished))
+            except OSError as exc:
+                log.warning("Could not save progress: %s", exc)
 
         await asyncio.gather(*(work(domain) for domain in unique))
     return _report(unique, finished)
@@ -212,5 +223,4 @@ def _findings_context(findings: Findings) -> str:
 
 
 def _sentence(text: str) -> str:
-    text = tidy(text)
     return text if text.endswith((".", "!", "?")) else f"{text}."
