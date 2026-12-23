@@ -100,6 +100,7 @@ async def test_malformed_output_and_network_errors_are_retried(settings, sleeps)
     )
     assert isinstance(result, PeopleExtraction)
     assert len(bodies) == 4
+    assert bodies[0]["temperature"] == 0 < bodies[-1]["temperature"]
     assert usage.llm[0].calls == 2, "a malformed answer still costs tokens"
 
 
