@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from lead_enricher import crawler
 from lead_enricher.config import Settings
 
 FILLER = "<p>" + "Acme builds rockets for hobbyists. " * 12 + "</p>"
@@ -70,6 +71,11 @@ def site_server() -> Iterator[_Server]:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
     server.shutdown()
+
+
+@pytest.fixture(autouse=True)
+def short_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(crawler, "_RETRY_DELAY_S", 0.1)
 
 
 @pytest.fixture
