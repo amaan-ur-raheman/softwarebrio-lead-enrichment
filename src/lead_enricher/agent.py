@@ -88,7 +88,8 @@ class LeadershipAgent:
             {
                 "role": "user",
                 "content": f"Company: {self._company} ({self._host})\n"
-                f"Unopened pages on its site:\n{self._link_list()}",
+                f"Its homepage and main pages were already read and do not name its leaders.\n"
+                f"Other pages on its site:\n{self._link_list()}",
             },
         ]
         for step in range(1, max_steps + 1):

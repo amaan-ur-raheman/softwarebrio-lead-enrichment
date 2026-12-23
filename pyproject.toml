@@ -41,6 +41,7 @@ ignore = ["ASYNC109"]
 
 [tool.mypy]
 strict = true
+plugins = ["pydantic.mypy"]
 files = ["src"]
 
 [[tool.mypy.overrides]]

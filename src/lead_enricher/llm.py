@@ -121,11 +121,13 @@ class GroqClient:
     async def _call[R](
         self, model: str, body: dict[str, Any], parse: Callable[[Message], R], usage: Usage
     ) -> R:
-        payload = {"model": model, "temperature": 0, "reasoning_effort": "low", **body}
+        payload = {"model": model, "reasoning_effort": "low", **body}
         needed = estimate_tokens(json.dumps(body)) + _TYPICAL_COMPLETION_TOKENS
         api_key = self._settings.groq_api_key.get_secret_value()
         problem = ""
         for attempt in range(_MAX_ATTEMPTS):
+            # Repeating a rejected answer at temperature 0 would only produce it again.
+            payload["temperature"] = 0.3 * attempt
             if quota := self._quotas.get(model):
                 await self._pause(quota.seconds_until(needed), "token allowance", model)
             try:

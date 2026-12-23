@@ -4,6 +4,11 @@ import re
 import unicodedata
 
 
+def tidy(text: str) -> str:
+    """Collapse whitespace and replace the non-breaking hyphens some models emit."""
+    return " ".join(text.replace("\u2011", "-").split())
+
+
 def normalize_text(text: str) -> str:
     """Lowercase words separated by single spaces, without accents or punctuation."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
