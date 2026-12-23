@@ -20,9 +20,7 @@ _SLUGS: dict[PageCategory, re.Pattern[str]] = {
     ),
     PageCategory.CONTACT: re.compile(r"^(contact(-.+)?|get-in-touch|talk-to-us)$"),
     PageCategory.PRICING: re.compile(r"^(pricing|plans)$"),
-    PageCategory.LEGAL: re.compile(
-        r"^(privacy(-policy)?|terms(-.+)?|legal|imprint|impressum)$"
-    ),
+    PageCategory.LEGAL: re.compile(r"^(privacy(-policy)?|terms(-.+)?|legal|imprint|impressum)$"),
 }
 # Sections that may hold a matching page one level down, e.g. /company/about or /legal/privacy.
 _PARENTS = {"company", "about", "about-us", "legal", "corporate", "en", "en-us"}
