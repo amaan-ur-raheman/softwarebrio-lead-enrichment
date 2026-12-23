@@ -1,0 +1,163 @@
+"""Turns rendered HTML into compact LLM context, plus verifiable contact evidence.
+
+Emails and LinkedIn links are harvested from the full page first, because they usually sit in
+the footer that is then stripped as boilerplate.
+"""
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from urllib.parse import unquote, urlsplit
+
+from bs4 import BeautifulSoup, Tag
+from markdownify import markdownify
+
+from lead_enricher.crawler import FetchedPage
+from lead_enricher.models import PageCategory
+from lead_enricher.urls import site_host
+
+_BOILERPLATE = (
+    "script, style, noscript, template, svg, img, picture, video, iframe, canvas, form, nav, "
+    "footer, [role=navigation], [role=dialog], [role=contentinfo], [id*=cookie], [class*=cookie]"
+)
+_EMAIL = re.compile(r"[a-z0-9][a-z0-9._%+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,24}", re.I)
+_PLACEHOLDER_USERS = {"user", "username", "you", "your", "name", "email", "jane", "john", "test"}
+_CHARS_PER_TOKEN = 3.5
+# Pages in the order the LLM should see them, with the share of the budget each may use.
+_BUDGET_SHARES = [
+    (PageCategory.PEOPLE, 0.45),
+    (PageCategory.HOME, 0.6),
+    (PageCategory.PRICING, 0.4),
+    (PageCategory.CONTACT, 1.0),
+]
+
+
+@dataclass
+class Evidence:
+    """Facts read directly from the site's HTML, each mapped to the page it came from."""
+
+    emails: dict[str, str] = field(default_factory=dict)
+    linkedin_profiles: dict[str, str] = field(default_factory=dict)
+    texts: dict[str, str] = field(default_factory=dict)
+    """Full cleaned text per page URL, used to verify what the LLM returns."""
+
+
+@dataclass
+class PreparedContext:
+    text: str
+    raw_tokens: int
+    context_tokens: int
+
+
+def estimate_tokens(text: str) -> int:
+    """Approximate token count. Billing uses the exact counts the API returns."""
+    return round(len(text) / _CHARS_PER_TOKEN)
+
+
+def collect_evidence(pages: Iterable[FetchedPage]) -> Evidence:
+    evidence = Evidence()
+    for page in pages:
+        url = page.record.url
+        soup = BeautifulSoup(page.html, "lxml")
+        for email in _find_emails(soup, site_host(url)):
+            evidence.emails.setdefault(email, url)
+        for anchor in soup.select('a[href*="linkedin.com/in/"]'):
+            if profile := canonical_linkedin_profile(str(anchor["href"])):
+                evidence.linkedin_profiles.setdefault(profile, url)
+        evidence.texts[url] = _to_markdown(soup)
+    return evidence
+
+
+def canonical_linkedin_profile(url: str) -> str | None:
+    """Return the canonical personal profile URL, or None if `url` is not one."""
+    parts = urlsplit(url if "://" in url else f"https://{url.lstrip('/')}")
+    host = parts.hostname or ""
+    match = re.match(r"^/in/([^/?#]+)", parts.path)
+    if not match or not (host == "linkedin.com" or host.endswith(".linkedin.com")):
+        return None
+    return f"https://www.linkedin.com/in/{unquote(match[1]).lower()}"
+
+
+def build_context(
+    pages: Iterable[FetchedPage], evidence: Evidence, token_budget: int
+) -> PreparedContext:
+    """Pack the most useful cleaned text into the token budget, best pages first."""
+    pages = list(pages)
+    sections: list[str] = []
+    seen: set[str] = set()
+    remaining = token_budget
+    for category, share in _BUDGET_SHARES:
+        group = [page for page in pages if page.record.category is category]
+        allowance = int(remaining * share)
+        for page in group:
+            body = _drop_repeated(evidence.texts[page.record.url], seen)
+            section = _truncate(f"## {category.upper()} PAGE {page.record.url}\n{body}", allowance)
+            used = estimate_tokens(section)
+            allowance -= used
+            remaining -= used
+            if section:
+                sections.append(section)
+    text = "\n\n".join(sections)
+    raw = sum(estimate_tokens(page.html) for page in pages)
+    return PreparedContext(text, raw_tokens=raw, context_tokens=estimate_tokens(text))
+
+
+def _find_emails(soup: BeautifulSoup, host: str) -> list[str]:
+    linked = [unquote(str(a["href"])[7:].split("?")[0]) for a in soup.select('a[href^="mailto:"]')]
+    text = " ".join(s for s in soup.find_all(string=True) if s.parent and s.parent.name != "script")
+    found = {email.strip().lower() for email in linked if _EMAIL.fullmatch(email.strip())}
+    # Addresses in running text are often code samples, so they must belong to the company.
+    found |= {email.lower() for email in _EMAIL.findall(text) if _same_brand(email, host)}
+    return sorted(email for email in found if not _is_placeholder(email))
+
+
+def _same_brand(email: str, host: str) -> bool:
+    domain = email.rsplit("@", 1)[1].lower()
+    return domain == host or domain.endswith(f".{host}") or host.endswith(f".{domain}")
+
+
+def _is_placeholder(email: str) -> bool:
+    user, domain = email.split("@", 1)
+    return user in _PLACEHOLDER_USERS or domain.startswith("example.")
+
+
+def _to_markdown(soup: BeautifulSoup) -> str:
+    """Convert a page to markdown. Modifies `soup`."""
+    for node in soup.select(_BOILERPLATE):
+        # A match nested in an already removed node has nothing left to remove.
+        if not node.decomposed and node.name not in ("html", "body", "main"):
+            node.decompose()
+    for anchor in soup.find_all("a"):
+        _simplify_link(anchor)
+    markdown: str = markdownify(str(soup.body or soup), heading_style="ATX", bullets="-")
+    lines = (re.sub(r"[ \t\xa0]+", " ", line).strip() for line in markdown.splitlines())
+    return "\n".join(line for line in lines if re.search(r"\w", line))
+
+
+def _simplify_link(anchor: Tag) -> None:
+    """Keep link text; keep the URL only when it is a personal LinkedIn profile."""
+    profile = canonical_linkedin_profile(str(anchor.get("href", "")))
+    if profile:
+        label = anchor.get_text(" ", strip=True) or str(anchor.get("aria-label") or "")
+        anchor.replace_with(f" {label} ({profile}) ")
+    else:
+        anchor.unwrap()
+
+
+def _drop_repeated(text: str, seen: set[str]) -> str:
+    """Remove long lines already sent. Short ones stay: "CEO" may follow several names."""
+    kept = []
+    for line in text.splitlines():
+        if len(line) >= 40:
+            if line in seen:
+                continue
+            seen.add(line)
+        kept.append(line)
+    return "\n".join(kept)
+
+
+def _truncate(text: str, token_budget: int) -> str:
+    limit = int(token_budget * _CHARS_PER_TOKEN)
+    if len(text) <= limit:
+        return text
+    return text[:limit].rpartition("\n")[0]
