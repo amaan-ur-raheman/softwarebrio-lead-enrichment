@@ -4,7 +4,6 @@ The schemas here follow Groq's strict mode: every field required, no extra prope
 """
 
 import re
-import unicodedata
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,8 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from lead_enricher.llm import GroqClient
 from lead_enricher.models import ContactPoint, Leader, Source, Usage
 from lead_enricher.preprocess import Evidence, canonical_linkedin_profile
+from lead_enricher.textmatch import normalize_text
 
-_TITLE_WINDOW = 300
+# How far from a name its title or profile link may be, in characters.
+_WINDOW = 300
 
 
 class _Strict(BaseModel):
@@ -119,11 +120,11 @@ def verified_leaders(
         if source_url is None:
             continue
         profile = canonical_linkedin_profile(person.linkedin_url or "")
-        if profile not in evidence.linkedin_profiles:
+        if profile not in evidence.linkedin_profiles or not _near(name, profile, texts):
             profile = None
         leaders[name] = Leader(
             name=person.name.strip(),
-            title=person.title if _title_near_name(person.title, name, texts) else None,
+            title=person.title if _near(name, person.title, texts) else None,
             linkedin_url=profile,
             linkedin_source=source if profile else None,
             source=source,
@@ -132,29 +133,28 @@ def verified_leaders(
     return list(leaders.values())
 
 
-def normalize_text(text: str) -> str:
-    """Lowercase words separated by single spaces, without accents or punctuation."""
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    without_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return " ".join(re.findall(r"\w+", without_accents))
-
-
 def _has_words(text: str, phrase: str) -> bool:
     return f" {phrase} " in f" {text} "
 
 
 def _same_company(employer: str, company_names: list[str]) -> bool:
-    actual = normalize_text(employer).replace(" ", "")
-    expected = [normalize_text(name).replace(" ", "") for name in company_names]
-    return bool(actual) and any(
-        name and (actual.startswith(name) or name.startswith(actual)) for name in expected
-    )
+    """Compare whole leading words, so "Postman, Inc." matches "Postman"."""
+    actual = normalize_text(employer).split()
+    for company in company_names:
+        expected = normalize_text(company).split()
+        shared = min(len(actual), len(expected))
+        if shared and actual[:shared] == expected[:shared]:
+            return True
+        if actual and "".join(actual) == "".join(expected):
+            return True
+    return False
 
 
-def _title_near_name(title: str | None, name: str, texts: dict[str, str]) -> bool:
-    words = set(normalize_text(title or "").split())
+def _near(name: str, claim: str | None, texts: dict[str, str]) -> bool:
+    """True if every word of `claim` appears close to some mention of `name`."""
+    words = set(normalize_text(claim or "").split())
     return bool(words) and any(
-        words <= set(text[max(0, m.start() - _TITLE_WINDOW) : m.end() + _TITLE_WINDOW].split())
+        words <= set(text[max(0, m.start() - _WINDOW) : m.end() + _WINDOW].split())
         for text in texts.values()
         for m in re.finditer(rf"\b{re.escape(name)}\b", text)
     )
