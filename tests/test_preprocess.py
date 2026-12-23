@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from lead_enricher.crawler import FetchedPage
@@ -79,3 +81,49 @@ def test_repeated_blocks_are_sent_once_but_repeated_titles_stay() -> None:
     text = build_context([one, two], collect_evidence([one, two]), 1000).text
     assert text.count(banner) == 1
     assert text.count("CTO") == 2
+
+
+def test_malformed_links_are_ignored() -> None:
+    page = make_page("""<a href="mailto:hello@acme.test">x</a><a href="http://[your-ip]/">y</a>""")
+    assert set(collect_evidence([page]).emails) == {"hello@acme.test"}
+
+
+@pytest.mark.parametrize(
+    "wrapper", ['<form id="aspnetForm">{}</form>', '<div class="has-cookie-banner">{}</div>']
+)
+def test_wrappers_around_the_whole_page_are_not_boilerplate(wrapper: str) -> None:
+    page = make_page(wrapper.format("<p>Wile Coyote, CEO</p>"))
+    assert collect_evidence([page]).texts[HOME] == "Wile Coyote, CEO"
+
+
+def test_small_cookie_banner_is_removed() -> None:
+    page = make_page("<p>We build rockets.</p><div id='cookie-bar'>Accept</div>")
+    assert collect_evidence([page]).texts[HOME] == "We build rockets."
+
+
+def test_long_unbroken_text_is_scanned_quickly() -> None:
+    started = time.perf_counter()
+    collect_evidence([make_page(f"<p>{'a' * 200_000} hi@acme.test</p>")])
+    assert time.perf_counter() - started < 2
+
+
+def test_line_cut_from_one_page_can_still_come_from_another() -> None:
+    founder = "Wile Coyote is the founder and chief executive of Acme"
+    filler = "".join(f"<p>Company history paragraph number {i}</p>" for i in range(300))
+    team = make_page(f"{filler}<p>{founder}</p>", f"{HOME}about", PageCategory.PEOPLE)
+    home = make_page(f"<p>{founder}</p>")
+    assert founder in build_context([team, home], collect_evidence([team, home]), 1000).text
+
+
+def test_underscore_in_profile_url_is_not_escaped() -> None:
+    page = make_page('<a href="https://linkedin.com/in/jane_roe">Jane Roe</a>')
+    assert "linkedin.com/in/jane_roe)" in collect_evidence([page]).texts[HOME]
+
+
+def test_adjacent_elements_are_not_glued_together() -> None:
+    page = make_page(
+        "<div><span>Ana Ruiz</span><span>CEO</span></div><p><b>A</b>cme <i>Inc</i>.</p>"
+    )
+    text = collect_evidence([page]).texts[HOME]
+    assert "Ana Ruiz CEO" in text
+    assert "**A**cme *Inc*." in text

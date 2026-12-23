@@ -40,6 +40,11 @@ def test_writes_report_and_prints_summary(monkeypatch, tmp_path, capsys) -> None
     assert "a.test  success" in capsys.readouterr().out
 
 
+def test_output_that_is_a_directory_fails_before_spending_anything(monkeypatch, capsys) -> None:
+    assert invoke(monkeypatch, "success", "a.test", "-o", ".") == 2
+    assert "Cannot write output" in capsys.readouterr().err
+
+
 def test_exit_code_reports_total_failure(monkeypatch) -> None:
     assert invoke(monkeypatch, "failed", "a.test") == 1
 

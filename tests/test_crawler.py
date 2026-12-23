@@ -58,6 +58,30 @@ async def test_browser_is_relaunched_after_a_crash(site_server, settings: Settin
     assert page and page.ok
 
 
+async def test_page_that_never_yields_is_abandoned(site_server, settings: Settings) -> None:
+    async with Crawler(settings) as crawler, crawler.open_site([site_server.url]) as site:
+        page = await site.visit(f"{site_server.url}/frozen")
+        assert page and page.record.status is PageStatus.TIMEOUT
+        after = await site.visit(f"{site_server.url}/humans")
+        assert after and after.ok, "later pages must still load"
+
+
+async def test_good_page_reached_by_redirect_after_it_first_failed(site_server, settings) -> None:
+    async with Crawler(settings) as crawler, crawler.open_site([site_server.url]) as site:
+        first = await site.visit(f"{site_server.url}/flaky")
+        assert first and first.record.status is PageStatus.ERROR
+        second = await site.visit(f"{site_server.url}/to-flaky")
+    assert second and second.ok
+
+
+async def test_private_addresses_are_refused_by_default(site_server, settings: Settings) -> None:
+    strict = settings.model_copy(update={"allow_private_hosts": False})
+    async with Crawler(strict) as crawler, crawler.open_site([site_server.url]) as site:
+        page = await site.visit(site_server.url)
+    assert page and page.record.detail == "Resolves to a private address"
+    assert page.html == ""
+
+
 @pytest.mark.parametrize(
     ("args", "expected"),
     [
@@ -67,6 +91,8 @@ async def test_browser_is_relaunched_after_a_crash(site_server, settings: Settin
         ((200, "text/html", "Acme", "Access denied " + "long page " * 200), PageStatus.OK),
         ((200, "application/pdf", "", "x"), PageStatus.ERROR),
         ((503, "text/html", "Down", "x"), PageStatus.ERROR),
+        ((503, "text/html", "Wait", "Checking your browser"), PageStatus.BLOCKED),
+        ((200, "text/html", "Acme", "Are you a robot maker? Buy parts"), PageStatus.OK),
         ((200, "text/html", "Acme", "  "), PageStatus.ERROR),
     ],
 )

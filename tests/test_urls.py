@@ -74,6 +74,17 @@ def test_resolve_links_keeps_unique_same_site_pages() -> None:
     ]
 
 
+def test_next_page_is_recognised_by_rel_or_label() -> None:
+    anchors = [
+        ("/a", "", "next"),
+        ("/b", "Next →", ""),
+        ("/c", "Next.js guide", ""),
+        ("/d", "", ""),
+    ]
+    links = resolve_links("https://acme.test/", anchors)
+    assert [link.is_next for link in links] == [True, True, False, False]
+
+
 def test_pick_next_prefers_people_then_respects_quota() -> None:
     links = [Link("https://a.test/pricing"), Link("https://a.test/team")]
     first = pick_next(links, set(), {})

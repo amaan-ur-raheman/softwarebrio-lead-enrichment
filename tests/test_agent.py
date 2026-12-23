@@ -68,7 +68,19 @@ async def test_opens_a_listed_page_and_shows_only_leadership_lines() -> None:
     assert "Wile Coyote" in findings.website.texts[STORY]
     assert llm.messages[-1]["content"] == "Wile Coyote\nFounder and CEO\nUnrelated"
     assert f"{HOME}docs" not in llm.messages[1]["content"]
-    assert llm.tools == ["open_page", "finish"], "no search tool without a search key"
+    assert "web_search" not in llm.tools, "no search tool without a search key"
+
+
+async def test_company_site_is_tried_before_the_web() -> None:
+    llm, site = FakeLLM(("finish", {"reason": "x"})), FakeSite()
+    site.links[f"{HOME}customers/founders"] = Link(f"{HOME}customers/founders")
+    await agent(llm, FakeSearch(), site).run(4)
+    assert llm.tools == ["open_page", "finish"]
+    assert "customers/founders" not in llm.messages[1]["content"]
+
+    llm, site.links = FakeLLM(("finish", {"reason": "x"})), {}
+    await agent(llm, FakeSearch(), site).run(4)
+    assert llm.tools == ["web_search", "finish"]
 
 
 async def test_never_opens_urls_that_were_not_offered() -> None:
@@ -85,11 +97,12 @@ async def test_search_separates_third_party_text_from_openable_company_pages() -
         SearchResult(url="https://news.test/acme", title="Acme", content="Founder Bugs Bunny"),
         SearchResult(url=CONF, title="AcmeCon", content="Speakers"),
     )
-    llm = FakeLLM(("web_search", {"query": "acme ceo"}), ("open_page", {"url": CONF}))
+    calls = [("open_page", {"url": STORY}), ("web_search", {"query": "acme ceo"})]
+    llm = FakeLLM(*calls, ("open_page", {"url": CONF}))
     site = FakeSite()
-    findings = await agent(llm, search, site).run(2)
+    findings = await agent(llm, search, site).run(3)
     assert set(findings.search.texts) == {"https://news.test/acme"}
-    assert set(findings.website.texts) == {CONF}
+    assert set(findings.website.texts) == {STORY, CONF}
 
 
 async def test_step_limit_and_failures_end_cleanly() -> None:

@@ -32,7 +32,13 @@ def main() -> int:
         return 2
 
     output: Path = args.output
-    output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if output.is_dir():
+            raise IsADirectoryError(f"{output} is a directory")
+    except OSError as exc:
+        print(f"Cannot write output: {exc}", file=sys.stderr)
+        return 2
     # Saved after every domain, so an interrupted run keeps its finished results.
     try:
         report = asyncio.run(run(args.domains, settings, lambda r: _save(r, output)))
@@ -40,6 +46,11 @@ def main() -> int:
         print(f"\nInterrupted. Finished results are in {output}", file=sys.stderr)
         return 130
     print(_summary(report))
+    try:
+        _save(report, output)
+    except OSError as exc:
+        print(f"\nCannot write output: {exc}", file=sys.stderr)
+        return 1
     print(f"\nWrote {output}")
     return 0 if any(result.status != "failed" for result in report.results) else 1
 

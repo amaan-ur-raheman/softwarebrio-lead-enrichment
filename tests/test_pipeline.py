@@ -24,6 +24,7 @@ EXTRACTION = {
         {
             "name": name,
             "title": title,
+            "is_founder": False,
             "employer": "Acme",
             "relationship": "founder_or_employee",
             "linkedin_url": None,
@@ -81,6 +82,17 @@ async def test_llm_outage_keeps_contacts(site_server, settings, monkeypatch) -> 
     assert any("LLM extraction failed" in warning for warning in profile.warnings)
 
 
+async def test_empty_answers_are_not_reported_as_an_overview(
+    site_server, settings, monkeypatch
+) -> None:
+    for field in ("what_they_do", "how_it_helps", "target_audience"):
+        monkeypatch.setitem(EXTRACTION, field, " ")
+    profile = await enrich(site_server.url, settings, monkeypatch)
+    assert profile.company_overview is None
+    assert profile.target_audience is None
+    assert profile.status == "partial"
+
+
 async def test_search_outage_keeps_leaders(site_server, settings, monkeypatch) -> None:
     profile = await enrich(site_server.url, settings, monkeypatch, search_status=400)
     assert profile.status == "success"
@@ -96,11 +108,15 @@ async def test_one_bad_domain_does_not_affect_the_others(settings, monkeypatch) 
 
     monkeypatch.setattr(pipeline, "start_urls", urls)
     saved: list[int] = []
+
+    def save(partial: pipeline.RunReport) -> None:
+        partial.model_dump_json()
+        saved.append(len(partial.results))
+        raise OSError("disk full")
+
     report = await pipeline.run(
-        ["not a domain", "bug.test", "down.test", "down.test"],
-        settings,
-        lambda partial: saved.append(len(partial.results)),
+        ["m\udcfcnchen.de", "bug.test", "down.test", "down.test"], settings, save
     )
-    assert [result.domain for result in report.results] == ["not a domain", "bug.test", "down.test"]
+    assert [result.domain for result in report.results] == ["m?nchen.de", "bug.test", "down.test"]
     assert all(result.status == "failed" and result.warnings for result in report.results)
     assert saved == [1, 2, 3], "results are saved as each domain finishes"

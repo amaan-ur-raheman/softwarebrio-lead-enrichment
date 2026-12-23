@@ -12,6 +12,7 @@ _TRACKING = re.compile(r"^(utm_.+|ref|gclid|fbclid|ctx|source|hs.+)$", re.I)
 _ASSET = re.compile(
     r"\.(pdf|png|jpe?g|svg|gif|webp|zip|mp4|ico|css|js|xml|json|txt|dmg|exe)$", re.I
 )
+_NEXT = re.compile(r"^(next( page)?|older|load more|view more)\W*$", re.I)
 
 _SLUGS: dict[PageCategory, re.Pattern[str]] = {
     PageCategory.PEOPLE: re.compile(
@@ -49,7 +50,7 @@ class Link:
     url: str
     text: str = ""
     is_next: bool = False
-    """True for a rel=next link: the following page of a paginated list."""
+    """True for a link to the following page of a paginated list."""
 
 
 def normalize_domain(raw: str) -> str:
@@ -67,12 +68,19 @@ def normalize_domain(raw: str) -> str:
 
 
 def site_host(url: str) -> str:
-    return (urlsplit(url).hostname or "").removeprefix("www.")
+    """Host without "www.", or an empty string when the URL is malformed."""
+    try:
+        return (urlsplit(url).hostname or "").removeprefix("www.")
+    except ValueError:
+        return ""
 
 
 def canonicalize(url: str) -> str:
     """Drop the parts of a URL that do not change the page, so duplicates compare equal."""
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return url
     query = urlencode([(k, v) for k, v in parse_qsl(parts.query) if not _TRACKING.match(k)])
     path = parts.path.rstrip("/") or "/"
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, query, ""))
@@ -90,7 +98,9 @@ def resolve_links(base_url: str, anchors: Iterable[tuple[str, str, str]]) -> lis
         if parts.scheme not in ("http", "https") or _ASSET.search(parts.path):
             continue
         if site_host(url) == site_host(base_url):
-            links.setdefault(url, Link(url, " ".join(text.split())[:80], "next" in rel.split()))
+            label = " ".join(text.split())[:80]
+            is_next = "next" in rel.split() or bool(_NEXT.match(label))
+            links.setdefault(url, Link(url, label, is_next))
     return list(links.values())
 
 

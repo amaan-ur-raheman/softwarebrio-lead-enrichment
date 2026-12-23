@@ -4,6 +4,7 @@ from lead_enricher.confidence import score
 from lead_enricher.extraction import (
     ExtractedEmail,
     ExtractedPerson,
+    includes_top_leader,
     verified_contacts,
     verified_leaders,
 )
@@ -25,6 +26,7 @@ EVIDENCE = Evidence(
 def person(name: str, **overrides: object) -> ExtractedPerson:
     fields: dict[str, object] = {
         "title": None,
+        "is_founder": False,
         "employer": "Acme",
         "relationship": "founder_or_employee",
         "linkedin_url": None,
@@ -75,10 +77,57 @@ def test_profile_of_another_person_on_the_page_is_not_attached() -> None:
 
 @pytest.mark.parametrize(
     ("employer", "kept"),
-    [("Acme, Inc.", True), ("ACME", True), ("Acmeville Bank", False), ("A", False)],
+    [
+        ("Acme, Inc.", True),
+        ("ACME", True),
+        ("Acme Ventures", False),
+        ("Acmeville Bank", False),
+        ("A", False),
+    ],
 )
-def test_employer_is_compared_by_whole_words(employer: str, kept: bool) -> None:
+def test_employer_must_be_the_company_itself(employer: str, kept: bool) -> None:
     assert bool(leaders(person("Bugs Bunny", employer=employer))) is kept
+
+
+def test_neighbours_title_is_not_borrowed() -> None:
+    evidence = Evidence(texts={TEAM: "Jane Roe\nDesigner\nJohn Doe\nCEO"})
+    people = [person("Jane Roe", title="CEO"), person("John Doe", title="CEO")]
+    jane, john = verified_leaders(people, evidence, ["Acme"])
+    assert (jane.title, john.title) == (None, "CEO")
+
+
+def test_search_result_must_connect_the_person_to_the_company() -> None:
+    evidence = Evidence(
+        texts={"https://a.test": "Pat Lee, CEO of Globex", "https://b.test": "Ana Ruiz, Acme CEO"}
+    )
+    people = [person("Pat Lee", title="CEO"), person("Ana Ruiz", title="CEO")]
+    found = verified_leaders(people, evidence, ["Acme"], "search")
+    assert [leader.name for leader in found] == ["Ana Ruiz"]
+
+
+def test_cites_the_page_that_supports_the_title() -> None:
+    evidence = Evidence(texts={"https://a.test": "By Ana Ruiz", "https://b.test": "Ana Ruiz, CTO"})
+    [leader] = verified_leaders([person("Ana Ruiz", title="CTO")], evidence, ["Acme"])
+    assert leader.source_url == "https://b.test"
+
+
+def test_co_founders_described_in_prose_keep_the_founder_title() -> None:
+    text = (
+        "Ana Ruiz, Acme's CEO and co-founder, built a tool. Ana recruited two colleagues, Bo Li "
+        "and Cy Oz, to help her create Acme. The three founders still lead the company."
+    )
+    people = [person("Ana Ruiz", title="CEO and co-founder"), person("Bo Li", is_founder=True)]
+    people.append(person("Cy Oz", is_founder=True))
+    found = verified_leaders(people, Evidence(texts={TEAM: text}), ["Acme"])
+    assert [leader.title for leader in found] == ["CEO and co-founder", "Founder", "Founder"]
+
+
+def test_agent_is_needed_until_a_founder_or_chief_executive_is_known() -> None:
+    def leader(title: str | None) -> Leader:
+        return Leader(name="A B", title=title, source="website", source_url=TEAM)
+
+    assert not includes_top_leader([leader("General Counsel"), leader(None)])
+    assert includes_top_leader([leader("General Counsel"), leader("Co-Founder & CTO")])
 
 
 def test_duplicate_people_are_merged() -> None:
