@@ -15,7 +15,7 @@ EVIDENCE = Evidence(
     emails={"sales@acme.test": TEAM},
     linkedin_profiles={"https://www.linkedin.com/in/wile": TEAM},
     texts={
-        TEAM: "### José Coyote\nCEO & Co-Founder\n"
+        TEAM: "### José Coyote\nCEO & Co-Founder (https://www.linkedin.com/in/wile)\n"
         + "Our rockets fly far. " * 30
         + "Solomon Hykes\nDocker Cofounder\nBugs Bunny"
     },
@@ -66,6 +66,19 @@ def test_invented_title_and_url_are_removed_but_person_stays() -> None:
     )
     assert leader.title is None, "that title belongs to someone else on the page"
     assert leader.linkedin_url is None
+
+
+def test_profile_of_another_person_on_the_page_is_not_attached() -> None:
+    [leader] = leaders(person("Bugs Bunny", linkedin_url="https://linkedin.com/in/wile"))
+    assert leader.linkedin_url is None
+
+
+@pytest.mark.parametrize(
+    ("employer", "kept"),
+    [("Acme, Inc.", True), ("ACME", True), ("Acmeville Bank", False), ("A", False)],
+)
+def test_employer_is_compared_by_whole_words(employer: str, kept: bool) -> None:
+    assert bool(leaders(person("Bugs Bunny", employer=employer))) is kept
 
 
 def test_duplicate_people_are_merged() -> None:

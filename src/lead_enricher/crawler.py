@@ -50,6 +50,7 @@ _CHALLENGE = re.compile(
 _SOFT_404 = re.compile(r"\b404\b|page (can.?t be|could not be|not) found", re.I)
 _SKIPPED_RESOURCES = {"image", "media", "font"}
 _MAX_CRAWL_DELAY_S = 10
+_RETRY_DELAY_S = 2.0
 _MAX_SITEMAP_LINKS = 5000
 
 _READ_ANCHORS = """() => [...document.querySelectorAll('a[href]')].map(a => [
@@ -218,7 +219,7 @@ class Site:
         if page.record.http_status == 429 or (
             transient and "ERR_NAME_NOT_RESOLVED" not in (page.record.detail or "")
         ):
-            await asyncio.sleep(2)
+            await asyncio.sleep(_RETRY_DELAY_S)
             page = await self._fetch(url)
         return page
 
