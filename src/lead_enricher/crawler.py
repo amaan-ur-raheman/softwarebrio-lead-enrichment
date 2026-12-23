@@ -1,6 +1,7 @@
 """Headless-browser crawler. One failing page or site is recorded, never raised."""
 
 import asyncio
+import ipaddress
 import logging
 import re
 from collections import Counter
@@ -44,13 +45,15 @@ USER_AGENT = f"Mozilla/5.0 (compatible; {BOT_NAME}/1.0)"
 
 _CHALLENGE = re.compile(
     r"just a moment|attention required|access denied|verify(ing)? (that )?you are (a )?human"
-    r"|are you a robot|unusual traffic|checking your browser|security check",
+    r"|are you a robot|unusual traffic|checking your browser",
     re.I,
 )
 _SOFT_404 = re.compile(r"\b404\b|page (can.?t be|could not be|not) found", re.I)
 _SKIPPED_RESOURCES = {"image", "media", "font"}
 _MAX_CRAWL_DELAY_S = 10
 _RETRY_DELAY_S = 2.0
+_MAX_RETRY_DELAY_S = 20.0
+_RENDER_TIMEOUT_S = 15.0
 _MAX_SITEMAP_LINKS = 5000
 
 _READ_ANCHORS = """() => [...document.querySelectorAll('a[href]')].map(a => [
@@ -63,6 +66,7 @@ class FetchedPage:
     html: str = ""
     title: str = ""
     links: tuple[Link, ...] = ()
+    retry_after: str = ""
 
     @property
     def ok(self) -> bool:
@@ -194,7 +198,7 @@ class Site:
 
         final_url = canonicalize(page.record.url)
         if final_url != url:
-            if final_url in self._visited:
+            if any(p.ok and canonicalize(p.record.url) == final_url for p in self.pages):
                 log.info("Skipped %s: redirects to %s", url, final_url)
                 return None
             self._visited.add(final_url)
@@ -219,7 +223,8 @@ class Site:
         if page.record.http_status == 429 or (
             transient and "ERR_NAME_NOT_RESOLVED" not in (page.record.detail or "")
         ):
-            await asyncio.sleep(_RETRY_DELAY_S)
+            asked = float(page.retry_after) if page.retry_after.isdecimal() else 0.0
+            await asyncio.sleep(min(max(asked, _RETRY_DELAY_S), _MAX_RETRY_DELAY_S))
             page = await self._fetch(url)
         return page
 
@@ -229,12 +234,18 @@ class Site:
         except PlaywrightError as exc:
             return _failed(url, PageStatus.ERROR, exc.message)
         try:
-            response = await tab.goto(
-                url, wait_until="domcontentloaded", timeout=self._settings.page_timeout_s * 1000
-            )
-            await _wait_for_content(tab)
-            return await _read_page(tab, response)
-        except PlaywrightTimeout:
+            # Reading a page whose script never yields would block forever without a limit.
+            async with asyncio.timeout(self._settings.page_timeout_s + _RENDER_TIMEOUT_S):
+                response = await tab.goto(
+                    url,
+                    wait_until="domcontentloaded",
+                    timeout=self._settings.page_timeout_s * 1000,
+                )
+                if not self._settings.allow_private_hosts and await _is_private(response):
+                    return _failed(url, PageStatus.ERROR, "Resolves to a private address")
+                await _wait_for_content(tab)
+                return await _read_page(tab, response)
+        except (PlaywrightTimeout, TimeoutError):
             return _failed(url, PageStatus.TIMEOUT, "Page did not load in time")
         except PlaywrightError as exc:
             return _failed(url, PageStatus.ERROR, exc.message.splitlines()[0])
@@ -296,6 +307,13 @@ async def _skip_heavy_resources(route: Route) -> None:
         await route.continue_()
 
 
+async def _is_private(response: Response | None) -> bool:
+    address = await response.server_addr() if response else None
+    if not address:
+        return False
+    return not ipaddress.ip_address(address["ipAddress"].strip("[]")).is_global
+
+
 async def _wait_for_content(tab: BrowserPage) -> None:
     """Wait until client-side rendering settles: visible text stops growing.
 
@@ -326,7 +344,8 @@ async def _read_page(tab: BrowserPage, response: Response | None) -> FetchedPage
         detail=detail,
     )
     if status is not PageStatus.OK:
-        return FetchedPage(record, title=title)
+        retry_after = response.headers.get("retry-after", "") if response else ""
+        return FetchedPage(record, title=title, retry_after=retry_after)
     anchors: list[tuple[str, str, str]] = await tab.evaluate(_READ_ANCHORS)
     links = tuple(resolve_links(tab.url, anchors))
     return FetchedPage(record, html=await tab.content(), title=title, links=links)
@@ -336,7 +355,9 @@ def _classify(
     code: int | None, content_type: str, title: str, text: str
 ) -> tuple[PageStatus, str | None]:
     short = len(text) < 1500
-    if code in (401, 403, 429) or (_CHALLENGE.search(f"{title} {text}") and short):
+    # Ordinary pages may mention these phrases, so body text counts only on error responses.
+    challenge_text = f"{title} {text}" if code and code >= 400 else title
+    if code in (401, 403, 429) or (_CHALLENGE.search(challenge_text) and short):
         return PageStatus.BLOCKED, f"Bot protection or access control (HTTP {code})"
     if code in (404, 410) or (_SOFT_404.search(title) and short):
         return PageStatus.NOT_FOUND, None

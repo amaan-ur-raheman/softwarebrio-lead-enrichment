@@ -25,5 +25,7 @@ class Settings(BaseSettings):
     page_timeout_s: float = 20
     crawl_timeout_s: float = 150
     domain_concurrency: int = Field(default=2, ge=1, le=10)
-    max_agent_steps: int = Field(default=4, ge=0, le=10)
+    # Off by default so a public site cannot redirect the crawler to an internal address.
+    allow_private_hosts: bool = False
+    max_agent_steps: int = Field(default=5, ge=0, le=10)
     max_linkedin_lookups: int = Field(default=5, ge=0)

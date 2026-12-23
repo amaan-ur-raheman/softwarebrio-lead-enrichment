@@ -27,8 +27,10 @@ PAGES: dict[str, tuple[int, str]] = {
         '<a rel="next" href="/about?page=2">Next</a>'}, 700)</script>""",
     ),
     "/about?page=2": (200, f"<title>About 2</title><p>Road Runner, CTO</p>{FILLER}"),
+    "/flaky": (200, f"<title>Acme</title>{FILLER}"),
     "/humans": (200, f"<title>Humans</title><p>Bugs Bunny, COO</p>{FILLER}"),
     "/contact": (403, "<title>Just a moment...</title><p>Checking your browser</p>"),
+    "/frozen": (200, "<title>Frozen</title><script>setTimeout(()=>{while(1){}},50)</script>"),
     "/robots.txt": (200, "User-agent: *\nDisallow: /secret\n"),
 }
 
@@ -38,6 +40,14 @@ class _Handler(BaseHTTPRequestHandler):
         self.server.hits.append(self.path)  # type: ignore[attr-defined]
         if self.path == "/pricing":  # hangs
             time.sleep(4)
+        if self.path == "/flaky" and self.server.hits.count("/flaky") < 3:  # type: ignore[attr-defined]
+            self.send_error(503)
+            return
+        if self.path == "/to-flaky":
+            self.send_response(302)
+            self.send_header("Location", "/flaky")
+            self.end_headers()
+            return
         if self.path == "/company":
             self.send_response(302)
             self.send_header("Location", "/about")
@@ -74,10 +84,17 @@ def site_server() -> Iterator[_Server]:
 
 
 @pytest.fixture(autouse=True)
-def short_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+def short_delays(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(crawler, "_RETRY_DELAY_S", 0.1)
+    monkeypatch.setattr(crawler, "_RENDER_TIMEOUT_S", 5)
 
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(_env_file=None, groq_api_key="test", tavily_api_key="test", page_timeout_s=1.5)
+    return Settings(
+        _env_file=None,
+        groq_api_key="test",
+        tavily_api_key="test",
+        page_timeout_s=1.5,
+        allow_private_hosts=True,
+    )
