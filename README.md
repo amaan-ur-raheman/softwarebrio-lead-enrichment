@@ -110,8 +110,8 @@ and LinkedIn URLs must appear near the name. Emails come from the page; the mode
 
 **The agent runs only when there is a gap.** If the crawl finds no founder or chief executive, the
 model gets three tools (`open_page`, `web_search`, `finish`) and at most five steps. It tries the
-company's site before searching the web, and can open only links already found on that site, so text
-on a page cannot send the browser somewhere else.
+company's site before searching the web, and can open only pages on that site that the
+crawl or a search has found, so text on a page cannot send the browser somewhere else.
 
 **LinkedIn matches need a name and an employer.** A profile is accepted only if it is headed by the
 person's name and shows a role at the company. Otherwise the URL stays `null`.
@@ -126,11 +126,11 @@ Every input domain gets one result with a `status` (`success`, `partial` or `fai
 | 404 or "not found" page | Recorded; does not use up the page budget |
 | Bot challenge, 401, 403 | Recorded as `blocked`. The crawler does not try to evade it |
 | Timeout, 5xx, dropped connection | One retry, then recorded |
-| Page script that never yields | Abandoned after 35 s, recorded as `timeout` |
+| Page script that never yields | Abandoned after 35 s, retried once, then recorded as `timeout` |
 | Slow site | Crawl stops at 150 s and uses the pages it has |
 | Disallowed by robots.txt | Not fetched |
-| Redirect to a private address | Refused, unless `ALLOW_PRIVATE_HOSTS=true` |
-| Groq per-minute limit | Waits as long as the API asks |
+| Redirect to a private address | Refused. If a VPN maps every site to a private address, set `ALLOW_PRIVATE_HOSTS=true` |
+| Groq per-minute limit | Waits up to 90 s as the API asks, then switches to the second model |
 | Groq daily limit or outage | Switches to the second model; if that fails too, contacts are kept |
 | Output that breaks the schema | Retried at a higher temperature |
 | Search failure | Profile is returned without the missing URLs |
