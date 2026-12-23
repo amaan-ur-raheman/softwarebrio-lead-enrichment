@@ -1,0 +1,430 @@
+{
+  "generated_at": "2026-12-23T10:06:08.221974Z",
+  "results": [
+    {
+      "domain": "postman.com",
+      "status": "success",
+      "company_name": "Postman",
+      "company_overview": "Postman is an API platform for building and using APIs. It streamlines the entire API lifecycle, provides AI-powered tools and governance, and enables teams and agents to build, test, mock, monitor and secure APIs faster.",
+      "target_audience": "Developers, API teams and AI agents building, testing and managing APIs.",
+      "contact_points": [
+        {
+          "email": "info-jp@postman.com",
+          "purpose": "general",
+          "source_url": "https://www.postman.com/company/about-postman"
+        },
+        {
+          "email": "info@postman.com",
+          "purpose": "general",
+          "source_url": "https://www.postman.com/company/about-postman"
+        },
+        {
+          "email": "help@postman.com",
+          "purpose": "support",
+          "source_url": "https://www.postman.com/company/contact-sales"
+        }
+      ],
+      "contact_page_url": "https://www.postman.com/company/contact-sales",
+      "leadership": [
+        {
+          "name": "Abhinav Asthana",
+          "title": "CEO",
+          "linkedin_url": "https://www.linkedin.com/in/abhinavasthana",
+          "source": "website",
+          "source_url": "https://www.postman.com/company/about-postman",
+          "linkedin_source": "search"
+        },
+        {
+          "name": "Ankit Sobti",
+          "title": "Founder",
+          "linkedin_url": "https://www.linkedin.com/in/ankit-sobti",
+          "source": "website",
+          "source_url": "https://www.postman.com/company/about-postman",
+          "linkedin_source": "search"
+        },
+        {
+          "name": "Abhijit Kane",
+          "title": "Founder",
+          "linkedin_url": "https://www.linkedin.com/in/abhijitkane",
+          "source": "website",
+          "source_url": "https://www.postman.com/company/about-postman",
+          "linkedin_source": "search"
+        }
+      ],
+      "data_confidence_score": 0.95,
+      "confidence_breakdown": {
+        "overview": 1.0,
+        "target_audience": 1.0,
+        "contacts": 1.0,
+        "leadership": 1.0,
+        "linkedin": 0.7
+      },
+      "pages": [
+        {
+          "url": "https://www.postman.com/",
+          "category": "home",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://www.postman.com/company/about-postman",
+          "category": "people",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://www.postman.com/company/contact-sales",
+          "category": "contact",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://www.postman.com/company/contact-us",
+          "category": "contact",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://www.postman.com/pricing",
+          "category": "pricing",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://www.postman.com/legal",
+          "category": "legal",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://www.postman.com/legal/terms",
+          "category": "legal",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        }
+      ],
+      "usage": {
+        "llm": [
+          {
+            "model": "openai/gpt-oss-120b",
+            "calls": 1,
+            "prompt_tokens": 6437,
+            "completion_tokens": 515,
+            "estimated_cost_usd": 0.001834
+          }
+        ],
+        "total_tokens": 6952,
+        "estimated_cost_usd": 0.001834,
+        "search_calls": 3,
+        "raw_html_tokens_estimate": 890863,
+        "llm_context_tokens_estimate": 3996
+      },
+      "warnings": [],
+      "duration_seconds": 41.2
+    },
+    {
+      "domain": "supabase.com",
+      "status": "success",
+      "company_name": "Supabase",
+      "company_overview": "Supabase provides an open-source Firebase-alternative platform built on PostgreSQL, offering databases, authentication, real-time APIs, storage, edge functions, vector search and integrated developer tools. It enables developers to quickly launch full-stack applications with a scalable, secure backend without managing servers, accelerating product development from a weekend prototype to millions of users.",
+      "target_audience": "Developers building web, mobile and AI applications who need a scalable backend and integrated services",
+      "contact_points": [
+        {
+          "email": "abuse@supabase.com",
+          "purpose": "abuse",
+          "source_url": "https://supabase.com/contact-us"
+        },
+        {
+          "email": "help-events@supabase.com",
+          "purpose": "events",
+          "source_url": "https://supabase.com/contact-us"
+        },
+        {
+          "email": "legal@supabase.com",
+          "purpose": "legal",
+          "source_url": "https://supabase.com/contact-us"
+        },
+        {
+          "email": "privacy@supabase.com",
+          "purpose": "privacy",
+          "source_url": "https://supabase.com/contact-us"
+        },
+        {
+          "email": "security@supabase.com",
+          "purpose": "security",
+          "source_url": "https://supabase.com/contact-us"
+        }
+      ],
+      "contact_page_url": "https://supabase.com/contact-us",
+      "leadership": [
+        {
+          "name": "Paul Copplestone",
+          "title": "CEO & Co-Founder",
+          "linkedin_url": "https://www.linkedin.com/in/paulcopplestone",
+          "source": "search",
+          "source_url": "https://corpdigest.com/company/supabase/company-history",
+          "linkedin_source": "search"
+        },
+        {
+          "name": "Ant Wilson",
+          "title": "CTO & Co-Founder",
+          "linkedin_url": "https://www.linkedin.com/in/ant-wilson-46179937",
+          "source": "search",
+          "source_url": "https://www.teamday.ai/ai/people/paul-copplestone",
+          "linkedin_source": "search"
+        },
+        {
+          "name": "Tracy Lane",
+          "title": "General Counsel",
+          "linkedin_url": null,
+          "source": "website",
+          "source_url": "https://supabase.com/contact-us",
+          "linkedin_source": null
+        }
+      ],
+      "data_confidence_score": 0.87,
+      "confidence_breakdown": {
+        "overview": 1.0,
+        "target_audience": 1.0,
+        "contacts": 1.0,
+        "leadership": 0.8,
+        "linkedin": 0.47
+      },
+      "pages": [
+        {
+          "url": "https://supabase.com/",
+          "category": "home",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://supabase.com/company",
+          "category": "people",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://supabase.com/contact-us",
+          "category": "contact",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://supabase.com/pricing",
+          "category": "pricing",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://supabase.com/legal",
+          "category": "legal",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://supabase.com/privacy",
+          "category": "legal",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://supabase.com/contribute/about",
+          "category": "other",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        }
+      ],
+      "usage": {
+        "llm": [
+          {
+            "model": "openai/gpt-oss-120b",
+            "calls": 2,
+            "prompt_tokens": 5368,
+            "completion_tokens": 586,
+            "estimated_cost_usd": 0.002188
+          },
+          {
+            "model": "openai/gpt-oss-20b",
+            "calls": 3,
+            "prompt_tokens": 1840,
+            "completion_tokens": 130,
+            "estimated_cost_usd": 0.00034
+          }
+        ],
+        "total_tokens": 7924,
+        "estimated_cost_usd": 0.002528,
+        "search_calls": 4,
+        "raw_html_tokens_estimate": 423981,
+        "llm_context_tokens_estimate": 3994
+      },
+      "warnings": [],
+      "duration_seconds": 44.2
+    },
+    {
+      "domain": "vapi.ai",
+      "status": "success",
+      "company_name": "Vapi",
+      "company_overview": "Vapi provides a platform for building, deploying, and managing voice AI agents with enterprise-grade infrastructure and compliance. It lets developers and enterprises create voice agents quickly, scale to millions of calls with low latency, and maintain security and compliance.",
+      "target_audience": "Developers, product teams, and enterprises building voice-based AI applications.",
+      "contact_points": [
+        {
+          "email": "support@vapi.ai",
+          "purpose": "support",
+          "source_url": "https://vapi.ai/privacy"
+        },
+        {
+          "email": "sponsors@vapicon.ai",
+          "purpose": null,
+          "source_url": "https://vapi.ai/vapicon-2026"
+        }
+      ],
+      "contact_page_url": "https://vapi.ai/sales",
+      "leadership": [
+        {
+          "name": "Jordan Dearsley",
+          "title": "Founder & CEO",
+          "linkedin_url": "https://www.linkedin.com/in/jordandearsley",
+          "source": "website",
+          "source_url": "https://vapi.ai/vapicon-2026",
+          "linkedin_source": "search"
+        },
+        {
+          "name": "Nikhil Gupta",
+          "title": "Founder & CTO",
+          "linkedin_url": "https://www.linkedin.com/in/nikhilro",
+          "source": "website",
+          "source_url": "https://vapi.ai/vapicon-2026",
+          "linkedin_source": "search"
+        }
+      ],
+      "data_confidence_score": 0.87,
+      "confidence_breakdown": {
+        "overview": 1.0,
+        "target_audience": 1.0,
+        "contacts": 1.0,
+        "leadership": 0.67,
+        "linkedin": 0.7
+      },
+      "pages": [
+        {
+          "url": "https://vapi.ai/",
+          "category": "home",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/about",
+          "category": "people",
+          "status": "not_found",
+          "http_status": 404,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/company",
+          "category": "people",
+          "status": "not_found",
+          "http_status": 404,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/team",
+          "category": "people",
+          "status": "not_found",
+          "http_status": 404,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/about-us",
+          "category": "people",
+          "status": "not_found",
+          "http_status": 404,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/sales",
+          "category": "contact",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/pricing",
+          "category": "pricing",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/privacy",
+          "category": "legal",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/terms-of-service",
+          "category": "legal",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/blog/series-b",
+          "category": "other",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        },
+        {
+          "url": "https://vapi.ai/vapicon-2026",
+          "category": "other",
+          "status": "ok",
+          "http_status": 200,
+          "detail": null
+        }
+      ],
+      "usage": {
+        "llm": [
+          {
+            "model": "openai/gpt-oss-120b",
+            "calls": 3,
+            "prompt_tokens": 5482,
+            "completion_tokens": 823,
+            "estimated_cost_usd": 0.002393
+          },
+          {
+            "model": "openai/gpt-oss-20b",
+            "calls": 3,
+            "prompt_tokens": 4249,
+            "completion_tokens": 149,
+            "estimated_cost_usd": 0.000776
+          }
+        ],
+        "total_tokens": 10703,
+        "estimated_cost_usd": 0.003169,
+        "search_calls": 3,
+        "raw_html_tokens_estimate": 1560966,
+        "llm_context_tokens_estimate": 2549
+      },
+      "warnings": [],
+      "duration_seconds": 39.0
+    }
+  ],
+  "total_tokens": 25579,
+  "total_estimated_cost_usd": 0.007531
+}
